@@ -1,0 +1,16 @@
+// Few Moves 협동 방 서버 배포 설정
+{
+  "name": "few-moves-coop",
+  "main": "./worker.js",
+  "account_id": "957eada44e00cdb84fec322133a89349",
+  "compatibility_date": "2026-10-31",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "upload_source_maps": false,
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "CoopRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CoopRoom"] }],
+  "observability": { "enabled": false }
+}
