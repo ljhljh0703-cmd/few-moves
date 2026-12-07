@@ -2,6 +2,7 @@
 import COOP from './coop-levels.json';
 import { SIZE, PASS, slide, coopStep, coopCleared } from './engine.js';
 import { haptic, shareInvite } from './toss.js';
+import { sfx, slideMs, trail, shake, hitHaptic } from './feel.js';
 
 const SERVER = import.meta.env.VITE_COOP_SERVER || 'https://few-moves-coop.ljhljh0703.workers.dev';
 const TOKEN_KEY = 'fewmoves.coop.token';
@@ -150,7 +151,17 @@ function update(m) {
   m.pos.forEach((cell, i) => {
     const el = els.pieces[i];
     const moved = m.event === 'move' && m.by === i;
-    el.style.transitionDuration = moved ? `${70 + (m.distance || 1) * 45}ms` : '0ms';
+    el.style.transitionDuration = moved ? `${slideMs(m.distance || 1)}ms` : '0ms';
+    if (moved && prev) {
+      trail($('board'), prev.pos[i], m.dir, m.distance, i === 0 ? 'circle' : 'diamond', at);
+      sfx.slide(m.distance);
+      setTimeout(() => {
+        shake($('board'), m.dir, m.distance);
+        sfx.hit(m.distance);
+        haptic(hitHaptic(m.distance));
+        if (cell === level.goals[i]) { sfx.goal(); el.classList.remove('snap'); void el.offsetWidth; el.classList.add('snap'); }
+      }, slideMs(m.distance));
+    }
     el.style.transform = at(cell);
     
     el.classList.toggle('away', !m.online[i]);
@@ -162,11 +173,10 @@ function update(m) {
   const myTurn = !m.cleared && m.turn === m.you && m.online[0] && m.online[1];
   $('pass').disabled = !myTurn;
   $('invite').classList.toggle('call', !local && !m.joined[1 - m.you]);
-  if (m.event === 'move' && (local || m.by !== m.you)) haptic('tickWeak');
+  if (m.event === 'pass') sfx.pass();
   if (!local && myTurn && prev && prev.turn !== m.you) haptic('tap');
   if (m.cleared && (!prev || !prev.cleared)) {
-    haptic('confetti');
-    level.goals.forEach((g) => sparkAt(g));
+    setTimeout(() => { haptic('confetti'); sfx.clear(3); level.goals.forEach((g) => sparkAt(g)); }, slideMs(m.distance || 1) + 120);
     if (local) {
       saveLevel(m.level + 1);
       setTimeout(() => { if (local && active) setLocal({ level: m.level + 1, event: 'next' }); }, 1100);
@@ -209,6 +219,7 @@ export function coopSwipe(dir) {
     el.classList.remove('nudge');
     void el.offsetWidth;
     el.classList.add('nudge');
+    sfx.blocked();
     return;
   }
   if (local) localAct(dir);

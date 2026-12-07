@@ -60,7 +60,7 @@ main {
 @keyframes ping { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .goal.ping::before { animation: none; } }
 
-.piece { padding: calc(var(--cell) * .1); transition-property: transform; transition-timing-function: cubic-bezier(.25, .8, .35, 1); will-change: transform; }
+.piece { padding: calc(var(--cell) * .1); transition-property: transform; transition-timing-function: cubic-bezier(.6, 0, .9, .45); will-change: transform; }
 .piece > i {
   display: block; width: 100%; height: 100%; border-radius: 28%;
   background: var(--helper); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .16);
@@ -114,3 +114,16 @@ body[data-mode="solo"] .coop-only, body[data-mode="coop"] .solo-only { display: 
 .duo .d-c { border-radius: 50%; background: var(--blue); }
 .duo .d-d { width: 11px; height: 11px; border-radius: 2px; background: #ff8a3d; rotate: 45deg; margin: 0 2px; }
 .duo i.dim { opacity: .2; }
+
+/* 손맛 */
+.ghost { position: absolute; width: var(--cell); height: var(--cell); left: var(--pad); top: var(--pad); padding: calc(var(--cell) * .18); pointer-events: none; opacity: 0; animation: ghost .3s ease-out both; }
+.ghost > i { display: block; width: 100%; height: 100%; border-radius: 28%; background: var(--helper); }
+.ghost.target > i, .ghost.circle > i { background: var(--blue); }
+.ghost.circle > i { border-radius: 50%; }
+.ghost.diamond > i { background: #ff8a3d; rotate: 45deg; border-radius: 18%; }
+@keyframes ghost { 0% { opacity: .35; } 100% { opacity: 0; } }
+.board.shake { animation: shake .2s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes shake { 30% { translate: var(--kx) var(--ky); } 100% { translate: 0 0; } }
+.piece.snap > i { animation: snap .22s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes snap { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .board.shake, .ghost { animation: none; } }

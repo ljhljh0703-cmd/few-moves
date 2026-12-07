@@ -3,6 +3,7 @@ import LEVELS from './levels.json';
 import { SIZE, DIRS, slide, solve, transform } from './engine.js';
 import { initToss, haptic, isInToss, showRewarded, showInterstitial, launchRoom } from './toss.js';
 import { startCoop, isCoop, coopSwipe } from './coop.js';
+import { sfx, slideMs, trail, shake, hitHaptic } from './feel.js';
 
 const SAVE_KEY = 'fewmoves.hc.level';
 const $ = (id) => document.getElementById(id);
@@ -94,20 +95,31 @@ function move(piece, dir) {
     el.style.setProperty('--nx', `${DIRS[dir][0] * 10}%`);
     el.style.setProperty('--ny', `${DIRS[dir][1] * 10}%`);
     replay(el, 'nudge');
+    sfx.blocked();
     haptic('tickWeak');
     return;
   }
   clearHint();
   busy = true;
   moves++;
+  const from = pos[piece];
   pos[piece] = cell;
-  const ms = 70 + distance * 45;
+  const ms = slideMs(distance);
+  trail(boardEl, from, dir, distance, piece === 0 ? 'target' : '', at);
+  sfx.slide(distance);
   el.style.transitionDuration = `${ms}ms`;
   el.style.transform = at(cell);
   setTimeout(() => {
+    shake(boardEl, dir, distance);
+    sfx.hit(distance);
+    haptic(hitHaptic(distance));
+    if (piece === 0 && cell === level.goal) {
+      sfx.goal();
+      replay(el, 'snap');
+      setTimeout(win, 200);
+      return;
+    }
     replay(el, 'bump');
-    haptic('tickMedium');
-    if (piece === 0 && cell === level.goal) { win(); return; }
     ping();
     busy = false;
     if (queued) { const q = queued; queued = null; move(q.piece, q.dir); }
@@ -139,6 +151,7 @@ async function win() {
   const perfect = moves <= level.par;
   replay(pieceEls[0], 'win');
   sparks(perfect);
+  sfx.clear(perfect ? 3 : 1);
   haptic(perfect ? 'confetti' : 'success');
   levelNo++;
   save();
