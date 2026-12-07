@@ -1,0 +1,100 @@
+# Few Moves 하이퍼캐주얼판(웹) — 빌드 검사 후 토스 테스트 환경에만 올린다. 심사, 출시는 하지 않는다.
+# 올리기 조건: 브랜치 codex/few-moves-preview, 변수 FEW_MOVES_PREVIEW_ENABLED == 'true', 환경 few-moves-preview의 비밀값.
+name: Few Moves hypercasual preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'codex/few-moves-preview'
+    paths:
+      - 'hypercasual/**'
+      - '.github/workflows/hypercasual-preview.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hypercasual-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: hypercasual
+    steps:
+      # actions/checkout v6.0.2
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      # actions/setup-node v6.4.0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version: '22'
+      - name: Enable pinned pnpm
+        run: corepack enable
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Check every level is solvable at its par
+        run: node tools/check-levels.mjs
+      - name: Web build
+        env:
+          VITE_AD_REWARDED: ${{ vars.FEW_MOVES_AD_REWARDED }}
+          VITE_AD_INTERSTITIAL: ${{ vars.FEW_MOVES_AD_INTERSTITIAL }}
+        run: npx vite build
+      - name: Official ait build
+        run: ./node_modules/.bin/ait build
+      - name: Size check
+        run: |
+          size=$(stat -c %s few-moves.ait)
+          echo "few-moves.ait = $size bytes"
+          test "$size" -lt 5000000
+      # actions/upload-artifact v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: few-moves-hypercasual
+          path: hypercasual/few-moves.ait
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/codex/few-moves-preview' && vars.FEW_MOVES_PREVIEW_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: few-moves-preview
+    defaults:
+      run:
+        working-directory: hypercasual
+    steps:
+      # actions/checkout v6.0.2
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      # actions/setup-node v6.4.0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version: '22'
+      - name: Install official CLI
+        run: corepack enable && pnpm install --frozen-lockfile
+      # actions/download-artifact v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: few-moves-hypercasual
+          path: hypercasual/out
+      - name: Upload to Toss test environment (unlisted)
+        env:
+          KEY: ${{ secrets.FEW_MOVES_AIT_DEPLOY_KEY }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$KEY"
+          test ! -e "$HOME/.ait/credentials"
+          mkdir -p "$HOME/.ait" && chmod 700 "$HOME/.ait"
+          umask 077
+          node -e 'require("fs").writeFileSync(process.env.HOME+"/.ait/credentials", JSON.stringify({"few-moves-preview": process.env.KEY}))'
+          unset KEY
+          trap 'rm -f "$HOME/.ait/credentials"' EXIT
+          ./node_modules/.bin/ait deploy --location out/few-moves.ait --profile few-moves-preview --memo "hypercasual ${SHA:0:8}" --scheme-only

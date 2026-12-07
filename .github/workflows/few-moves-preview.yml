@@ -27,9 +27,7 @@ on:
         type: choice
         options: [dry-run, publish]
         default: dry-run
-  push:
-    branches:
-      - 'codex/few-moves-preview'
+  # 2026-12-07: 하이퍼캐주얼판(hypercasual/)으로 교체. 예전 Unity판 자동 업로드는 손으로만 돌린다.
 
 permissions:
   contents: read
