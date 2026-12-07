@@ -3,7 +3,7 @@ import COOP from './coop-levels.json';
 import { SIZE, PASS, slide, coopStep, coopCleared } from './engine.js';
 import { haptic, shareInvite } from './toss.js';
 
-const SERVER = import.meta.env.VITE_COOP_SERVER || 'https://few-moves-coop.workers.dev';
+const SERVER = import.meta.env.VITE_COOP_SERVER || 'https://few-moves-coop.ljhljh0703.workers.dev';
 const TOKEN_KEY = 'fewmoves.coop.token';
 const LEVEL_KEY = 'fewmoves.coop.level';
 const $ = (id) => document.getElementById(id);
