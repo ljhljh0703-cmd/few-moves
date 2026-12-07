@@ -78,3 +78,30 @@ function show(kind) {
 export const isInToss = () => supported();
 export const showRewarded = () => show('rewarded');
 export const showInterstitial = () => show('interstitial');
+
+/** 처음 열 때 받은 초대 방 번호(?room=ABC234). */
+export function launchRoom() {
+  const read = (u) => {
+    try { return new URL(u, location.href).searchParams.get('room'); } catch { return null; }
+  };
+  let room = read(location.href);
+  if (!room) { try { room = read(ait?.getSchemeUri?.() || ''); } catch { /* 토스 밖 */ } }
+  return room && /^[A-Z2-9]{6}$/.test(room) ? room : null;
+}
+
+/** 친구 초대: 토스 안이면 토스 공유, 밖이면 기기 공유나 복사. */
+export async function shareInvite(code) {
+  const text = 'Few Moves 같이 풀어요';
+  try {
+    if (ait?.Share?.createLink) {
+      const link = await ait.Share.createLink({ path: `intoss://few-moves?room=${code}` });
+      await ait.Share.sendMessage({ message: `${text} ${link}` });
+      return;
+    }
+  } catch { /* 토스 밖이거나 공유 취소 */ }
+  const url = `${location.origin}${location.pathname}?room=${code}`;
+  try {
+    if (navigator.share) { await navigator.share({ text, url }); return; }
+  } catch { return; }
+  try { await navigator.clipboard.writeText(url); } catch { /* 복사 불가 */ }
+}

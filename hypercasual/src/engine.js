@@ -97,3 +97,48 @@ export function transform(level, t) {
     par: level.par,
   };
 }
+
+// ── 협동: 동그라미(0)와 다이아몬드(1)를 번갈아 민다. 넘기기 가능. 둘 다 자기 목표에 서면 클리어.
+export const PASS = -1;
+
+/** 협동 한 번 행동. dir = PASS면 넘기기. 반환 null = 못 움직임. */
+export function coopStep(walls, pos, turn, dir) {
+  if (dir === PASS) return { pos: pos.slice(), turn: 1 - turn, distance: 0 };
+  const { cell, distance } = slide(walls, pos, turn, dir);
+  if (distance === 0) return null;
+  const next = pos.slice();
+  next[turn] = cell;
+  return { pos: next, turn: 1 - turn, distance };
+}
+
+export const coopCleared = (pos, goals) => pos[0] === goals[0] && pos[1] === goals[1];
+
+/** 협동 최소 행동 횟수 풀이(넘기기 포함). 반환: [{actor, dir}] 또는 null */
+export function coopSolve(walls, pos, goals, turn = 0, maxStates = 200000) {
+  if (coopCleared(pos, goals)) return [];
+  const k = (p, t) => p[0] * 128 + p[1] * 2 + t;
+  const parents = new Map([[k(pos, turn), null]]);
+  let frontier = [{ pos, turn }];
+  while (frontier.length) {
+    const next = [];
+    for (const s of frontier) {
+      for (const dir of [0, 1, 2, 3, PASS]) {
+        const r = coopStep(walls, s.pos, s.turn, dir);
+        if (!r) continue;
+        const nk = k(r.pos, r.turn);
+        if (parents.has(nk)) continue;
+        parents.set(nk, { prev: k(s.pos, s.turn), move: { actor: s.turn, dir } });
+        if (coopCleared(r.pos, goals)) {
+          const path = [];
+          let cur = nk;
+          while (parents.get(cur)) { path.push(parents.get(cur).move); cur = parents.get(cur).prev; }
+          return path.reverse();
+        }
+        next.push(r);
+        if (parents.size > maxStates) return null;
+      }
+    }
+    frontier = next;
+  }
+  return null;
+}

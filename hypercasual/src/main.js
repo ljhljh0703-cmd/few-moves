@@ -1,7 +1,8 @@
 // Few Moves 하이퍼캐주얼판: 밀어서 파란 말을 파란 점에 세우면 다음 판.
 import LEVELS from './levels.json';
 import { SIZE, DIRS, slide, solve, transform } from './engine.js';
-import { initToss, haptic, isInToss, showRewarded, showInterstitial } from './toss.js';
+import { initToss, haptic, isInToss, showRewarded, showInterstitial, launchRoom } from './toss.js';
+import { startCoop, isCoop, coopSwipe } from './coop.js';
 
 const SAVE_KEY = 'fewmoves.hc.level';
 const $ = (id) => document.getElementById(id);
@@ -85,6 +86,7 @@ function replay(el, cls) {
 }
 
 function move(piece, dir) {
+  if (isCoop()) { coopSwipe(dir); return; }
   if (busy) { queued = { piece, dir }; return; }
   const { cell, distance } = slide(level.walls, pos, piece, dir);
   const el = pieceEls[piece];
@@ -220,5 +222,10 @@ function pieceAt(x, y) {
   return i < 0 ? 0 : i;
 }
 
+$('coop').addEventListener('click', () => { haptic('tap'); startCoop({ leave: () => render(true) }); });
+
 render(true);
-initToss();
+initToss().then(() => {
+  const room = launchRoom();
+  if (room) startCoop({ join: room, leave: () => render(true) });
+});
